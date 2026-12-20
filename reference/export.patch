@@ -1,0 +1,1306 @@
+diff --git a/reference/cpp/include/bolt/backend/carry/carrier.hpp b/reference/cpp/include/bolt/backend/carry/carrier.hpp
+index 9ec45b4..d32e4f5 100644
+--- a/reference/cpp/include/bolt/backend/carry/carrier.hpp
++++ b/reference/cpp/include/bolt/backend/carry/carrier.hpp
+@@ -10,6 +10,7 @@
+ // the line goes into one chosen by a keyed number (core/keyed.hpp), never by rounding.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <cstdint>
+ #include <vector>
+ 
+@@ -95,6 +96,7 @@ namespace bolt {
+         int inside(Vec3 p) const;
+ 
+     private:
++        friend struct xport::Access;
+         struct WorldFace {
+             Vec3 point{}, normal{};
+             // The face polygon's box in the world.
+diff --git a/reference/cpp/include/bolt/backend/read/lights.hpp b/reference/cpp/include/bolt/backend/read/lights.hpp
+index 8900de9..1aed20c 100644
+--- a/reference/cpp/include/bolt/backend/read/lights.hpp
++++ b/reference/cpp/include/bolt/backend/read/lights.hpp
+@@ -6,6 +6,7 @@
+ // transmittance.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <array>
+ #include <atomic>
+ #include <cstdint>
+@@ -128,6 +129,7 @@ namespace bolt {
+                        std::uint64_t* entered) const;
+ 
+     private:
++        friend struct xport::Access;
+         const Carrier& carrier_;
+         bool fixed_direct_ = true;
+         // By cell: its maps (in the order of its pencils), and whether it is mapped.
+diff --git a/reference/cpp/include/bolt/backend/read/reader.hpp b/reference/cpp/include/bolt/backend/read/reader.hpp
+index 32e1485..1331c2b 100644
+--- a/reference/cpp/include/bolt/backend/read/reader.hpp
++++ b/reference/cpp/include/bolt/backend/read/reader.hpp
+@@ -12,6 +12,7 @@
+ // event's ray lines. The read knows the cells only as unified cells: no scene, no kind, no albedo.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <array>
+ #include <optional>
+ #include <cstdint>
+@@ -198,6 +199,12 @@ namespace bolt {
+ 
+     class Reader {
+     public:
++        // Export hook (the device's direct term is compared with it): called for the camera's event of a line with its key, the
++        // direct light of the sources without a map (connections) and of those with a map, each per unit weight, and what the
++        // maps' direct term added to the statistics there (support triangles, clip edges, box tests, boxes skipped, support requests and
++        // successes, area draws and proposals, patches lit / in shadow / mixed, bin visibility lines).
++        mutable std::function<void(std::uint64_t, const Colour&, const Colour&, const std::array<long long, 12>&)> direct_hook;
++
+         // The carrier's cells and `inputs.scene`, the assembly of those same cells in the
+         // same order, must outlive the reader.
+         Reader(const Carrier& carrier, const ReadInputs& inputs, const ReadOptions& options);
+@@ -295,6 +302,7 @@ namespace bolt {
+         int gather_cells() const { return field_ ? field_->cells_a_side() : 0; }
+ 
+     private:
++        friend struct xport::Access;
+         struct Packet;
+         struct Run;
+         Colour trace_meeting(const FirstMeeting&, std::uint64_t line, int rep, ReadStats*, LookupTally*, SiteBatch*,
+diff --git a/reference/cpp/include/bolt/backend/read/reconstruct.hpp b/reference/cpp/include/bolt/backend/read/reconstruct.hpp
+index 6d31445..ee9bb70 100644
+--- a/reference/cpp/include/bolt/backend/read/reconstruct.hpp
++++ b/reference/cpp/include/bolt/backend/read/reconstruct.hpp
+@@ -18,6 +18,7 @@
+ // precision with slopes limited monotone (below).
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <functional>
+ #include <utility>
+ #include <vector>
+@@ -82,6 +83,7 @@ namespace bolt {
+         void reading_line(int in_entry, Vec3 from, Vec2* st, Vec2* sq) const;
+ 
+     private:
++        friend struct xport::Access;
+         std::vector<std::pair<int, Real>> position_weights(int side, int piece, Vec2 st) const;
+         // The neighbours of each piece on a side (0 out, 1 in): those of its part, and across the
+         // part's border where set_dark allows.
+diff --git a/reference/cpp/include/bolt/frontend/empty/environment_map.hpp b/reference/cpp/include/bolt/frontend/empty/environment_map.hpp
+index 16ebbfe..e4c9a73 100644
+--- a/reference/cpp/include/bolt/frontend/empty/environment_map.hpp
++++ b/reference/cpp/include/bolt/frontend/empty/environment_map.hpp
+@@ -5,6 +5,7 @@
+ // the line that reaches the sink and the connection that draws the map agree exactly.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <vector>
+ 
+ #include "bolt/core/colour.hpp"
+@@ -53,6 +54,7 @@ namespace bolt {
+         Real pixel_solid_angle(int row) const;
+ 
+     private:
++        friend struct xport::Access;
+         int width_, height_;
+         std::vector<Colour> pixel_;
+         // The marginal over rows and the conditional over columns of the luminance
+diff --git a/reference/cpp/include/bolt/frontend/triangles/piece_tree.hpp b/reference/cpp/include/bolt/frontend/triangles/piece_tree.hpp
+index 8bad70f..f94056e 100644
+--- a/reference/cpp/include/bolt/frontend/triangles/piece_tree.hpp
++++ b/reference/cpp/include/bolt/frontend/triangles/piece_tree.hpp
+@@ -4,6 +4,7 @@
+ // decides.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <vector>
+ 
+ #include "bolt/frontend/triangles/ownership.hpp"
+@@ -25,6 +26,7 @@ namespace bolt {
+                     int candidate = -1) const;
+ 
+     private:
++        friend struct xport::Access;
+         struct Node {
+             Vec3 lo, hi;
+             // A leaf holds members [first, first + count); an inner node has count 0
+diff --git a/reference/cpp/include/bolt/unified/locate.hpp b/reference/cpp/include/bolt/unified/locate.hpp
+index a86ea51..9735697 100644
+--- a/reference/cpp/include/bolt/unified/locate.hpp
++++ b/reference/cpp/include/bolt/unified/locate.hpp
+@@ -4,6 +4,7 @@
+ // entry.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <vector>
+ 
+ #include "bolt/unified/entries.hpp"
+@@ -24,6 +25,7 @@ namespace bolt {
+         int find(int face, Vec2 st, Vec3 w, bool* out = nullptr) const;
+ 
+     private:
++        friend struct xport::Access;
+         struct Face {
+             Vec2 lo, hi;
+             Frame frame;
+diff --git a/reference/cpp/include/bolt/unified/ray_part.hpp b/reference/cpp/include/bolt/unified/ray_part.hpp
+index 2b5aec8..94d021a 100644
+--- a/reference/cpp/include/bolt/unified/ray_part.hpp
++++ b/reference/cpp/include/bolt/unified/ray_part.hpp
+@@ -8,6 +8,7 @@
+ #include <cstdint>
+ #include <functional>
+ #include <limits>
++#include <memory>
+ #include <optional>
+ #include <span>
+ #include <vector>
+@@ -120,6 +121,8 @@ namespace bolt {
+         using Query = std::function<bool(int, Vec3, Vec3, std::span<const WideTerm>, ProjectedRead&)>;
+         Query query;
+         long long products = 0, bytes = 0, nodes = 0;
++        // Export only: what `query` holds (the cell's charts), read by xport::Access.
++        std::shared_ptr<const void> data;
+     };
+ 
+     class Receiver {
+diff --git a/reference/cpp/include/bolt/unified/source.hpp b/reference/cpp/include/bolt/unified/source.hpp
+index b14fac6..9e7a435 100644
+--- a/reference/cpp/include/bolt/unified/source.hpp
++++ b/reference/cpp/include/bolt/unified/source.hpp
+@@ -67,6 +67,9 @@ namespace bolt {
+         Vec3 origin{}, axis{};
+         Real cone_angle = 0.0;
+         std::function<Real(Real)> law;
++        // Export only: what `law` is when it is the spot's angular law (spot_attenuation of these two angles, radians).
++        bool law_is_spot = false;
++        Real law_inner = 0.0, law_outer = 0.0;
+         Colour strength{};
+         Vec3 centre{};
+         Real radius = 0.0;
+diff --git a/reference/cpp/include/bolt/unified/unified_cell.hpp b/reference/cpp/include/bolt/unified/unified_cell.hpp
+index 55fa3a8..7539b64 100644
+--- a/reference/cpp/include/bolt/unified/unified_cell.hpp
++++ b/reference/cpp/include/bolt/unified/unified_cell.hpp
+@@ -2,6 +2,7 @@
+ // of cell produces and the back end consumes. The back end sees only this: abilities,
+ // placement, geometry and the operator.
+ #pragma once
++#include <functional>
+ 
+ #include "bolt/unified/abilities.hpp"
+ #include "bolt/unified/callbacks.hpp"
+@@ -13,6 +14,11 @@
+ #include "bolt/unified/source.hpp"
+ 
+ namespace bolt {
++    namespace xport {
++        struct CellView;
++        struct EmptyV;
++    }  // namespace xport
++
+ 
+     struct UnifiedCell {
+         // The short cuts it allows; may be empty.
+@@ -32,6 +38,9 @@ namespace bolt {
+         Callbacks callbacks;
+         // Which parts it gives, on what premise, at what cost.
+         Declaration declaration;
++        // Export only (xport/views.hpp): fills plain copies of the cell's private data; empty where the kind gives none.
++        std::function<void(xport::CellView&)> describe;
++        std::function<void(xport::EmptyV&)> describe_empty;
+     };
+ 
+ }  // namespace bolt
+diff --git a/b/reference/cpp/include/bolt/xport/access.hpp b/reference/cpp/include/bolt/xport/access.hpp
+new file mode 100644
+index 0000000..4fc1a90
+--- /dev/null
++++ b/reference/cpp/include/bolt/xport/access.hpp
+@@ -0,0 +1,7 @@
++// The export access: a friend of the classes whose private data the GPU read's exporter copies (xport/views.hpp).
++#pragma once
++namespace bolt {
++    namespace xport {
++        struct Access;
++    }
++}  // namespace bolt
+diff --git a/b/reference/cpp/include/bolt/xport/views.hpp b/reference/cpp/include/bolt/xport/views.hpp
+new file mode 100644
+index 0000000..e9d9886
+--- /dev/null
++++ b/reference/cpp/include/bolt/xport/views.hpp
+@@ -0,0 +1,298 @@
++// Plain copies of the data a cell keeps in private (export access, docs/format.md of the GPU read).
++// The classes that hold the data name `xport::Access` a friend or fill a view through a hook; nothing here
++// is read by the program itself, and no result depends on it.
++#pragma once
++#include <array>
++#include <cstdint>
++#include <memory>
++#include <string>
++#include <utility>
++#include <vector>
++#include "bolt/core/colour.hpp"
++#include "bolt/core/frame.hpp"
++#include "bolt/frontend/triangles/ownership.hpp"
++#include "bolt/geometry/polygon.hpp"
++
++namespace bolt {
++    class Carrier;
++    class Reader;
++    class EnvironmentMap;
++    namespace xport {
++
++        // The one place that reads private members; its functions are defined in the translation unit of the class.
++        struct Access;
++
++        struct TreeNodeV {
++            Vec3 lo, hi;
++            int first = 0, count = 0, second = 0;
++        };
++
++        struct EmitterV {
++            int piece = -1;
++            Colour radiance{};
++            Real area = 0.0;
++            int back = 0;
++            std::array<Vec3, 3> p{};
++            Vec3 normal{};
++        };
++
++        struct EmitterNodeV {
++            Vec3 lo, hi;
++            Real share_min = 0.0, per_area_min = 0.0;
++            int left = -1, right = -1, first = 0, count = 0;
++        };
++
++        struct BodyV {
++            int material = 0;
++            std::vector<Polygon> section;
++        };
++
++        // The triangle cell: the pieces' tree, the faces' piece lists, the emitters, the glass bodies.
++        struct BaseV {
++            bool present = false;
++            Vec3 origin{};
++            Real tolerance = 0.0;
++            std::vector<Piece> pieces;
++            std::vector<std::vector<int>> in_face;
++            std::vector<char> partial;
++            std::vector<int> tree_members;
++            std::vector<TreeNodeV> tree_nodes;
++            std::vector<EmitterV> emitters;
++            std::vector<Real> cumulative, share;
++            Real total = 0.0;
++            std::vector<EmitterNodeV> emitter_nodes;
++            std::vector<int> emitter_order;
++            std::vector<std::vector<BodyV>> bodies;
++            int has_medium = 0;
++            std::string toward_gap;
++        };
++
++        struct FragmentV {
++            int piece = -1, entry_piece = -1;
++            Polygon st;
++            std::vector<Vec3> poly;
++            Real area = 0.0;
++            Vec3 centroid{}, normal{};
++            int patch[2] = {-1, -1};
++        };
++
++        struct PatchV {
++            int side = 1, material = 0, face = -1;
++            Real area = 0.0;
++            Frame frame{};
++            Vec3 normal{};
++            int uniform = 0, diffuse_average = 0;
++            Colour rho{}, emitted{};
++            Real measure = 0.0;
++            std::vector<int> fragments;
++            int surface = -1, chart = -1;
++            Vec3 centroid{};
++            Real radius = 0.0;
++            std::vector<Vec3> hull;
++            Vec2 half{};
++            std::vector<int> neighbours, row_neighbours;
++            int box = 0;
++            Real volume = 0.0;
++            Vec3 extent{};
++            int leaving_first = 0, arriving_first = 0;
++            int dark = 0;
++        };
++
++        struct EntryKeyV {
++            int piece = 0, entry = 0;
++            std::vector<int> fragments;
++        };
++
++        struct PatchSetV {
++            bool present = false;
++            int K = 1, leaving_count = 0, arriving_count = 0, first_box = 0;
++            std::vector<std::pair<Vec3, Real>> planes;
++            std::vector<FragmentV> fragments;
++            std::vector<PatchV> patches;
++            std::vector<std::vector<int>> adjacent, crossing, piece_fragments;
++            std::vector<std::vector<char>> signs;
++            std::vector<int> by_signs;
++            std::vector<EntryKeyV> by_entry, by_piece;
++        };
++
++        struct SolidV {
++            bool present = false;
++            std::vector<std::array<Vec3, 3>> triangles;
++            std::vector<int> plane, members;
++            std::vector<TreeNodeV> nodes;
++        };
++
++        struct FormulaV {
++            bool present = false;
++            std::vector<Piece> pieces;
++            std::vector<char> solid_piece;
++            SolidV solid;
++            PatchSetV patches;
++            int l_p = 0, l_d = 0, l_u = 0, emitter_points = 0, order = 0, direction_tent = 0;
++        };
++
++        struct CellView {
++            BaseV base;
++            FormulaV formula;
++        };
++
++        // The empty space's sources, in the order of the cell's list.
++        struct SourceItemV {
++            int kind = 0;  // 0 point, 1 spot, 2 directional, 3 constant, 4 map
++            Vec3 position{}, axis{};
++            Colour colour{};
++            Real inner = 0.0, outer = 0.0, half_angle = 0.0;
++            int width = 0, height = 0;
++            std::vector<Real> rgb;
++            std::vector<Real> row_cdf, column_cdf, row_weight;
++            Colour integral{};
++            Real luminance_integral = 0.0;
++        };
++
++        struct EmptyV {
++            bool present = false;
++            Vec3 centre{};
++            Real radius = 0.0;
++            int sky_d = 0, as_rays = 0;
++            std::vector<SourceItemV> items;
++        };
++
++        // The directional projection of one cell (formula/directional_projection.hpp).
++        struct DirBinV {
++            Colour in{}, out{};
++            Real mass = 0.0;
++        };
++        struct DirChartV {
++            int id = 0;
++            Real pitch = 0.0;
++            std::array<std::vector<std::pair<Real, Real>>, 3> knots;
++            int k = 0, n = 0, normal_axis = -1;
++            Frame frame{};
++            std::vector<Vec3> axes;
++            Vec3 offset{};
++            std::vector<int> index;
++            std::vector<std::array<int, 3>> node_keys;
++            std::vector<DirBinV> node_bins;
++        };
++
++        // The surface table's fits (backend/read/spatial/project.inc).
++        struct SurfaceNodeV {
++            Real mass = 0, centre[3] = {}, mean[3] = {}, limit[3] = {}, gradient[3][3] = {};
++        };
++        struct SurfaceFitV {
++            int cell = 0, chart = 0;
++            int low[3] = {}, size[3] = {};
++            Real pitch = 0.0;
++            // The chart's low end the nodes' polynomials are taken from (Fit::origin).
++            Real origin[3] = {};
++            std::array<std::vector<std::pair<Real, Real>>, 3> knots;
++            std::vector<SurfaceNodeV> nodes;
++        };
++        struct SurfaceTermV {
++            int cell = 0, arrival = 0, fit = -1;
++        };
++        struct SurfaceV {
++            std::vector<SurfaceFitV> fits;
++            std::vector<SurfaceTermV> terms;
++        };
++
++        // The coat's tables (material/gltf.cpp), 48 x 48 x 48 each (lambert 48 x 48).
++        struct CoatTablesV {
++            int nodes = 0;
++            std::vector<Real> m1, m5, scatter, diffuse, lambert;
++        };
++
++        // The carrier (backend/carry/carrier.hpp): by cell the world faces and what lies across each.
++        struct WorldFaceV {
++            Vec3 point{}, normal{}, lo{}, hi{};
++            std::vector<std::pair<int, int>> across;
++        };
++        struct WorldCellV {
++            std::vector<WorldFaceV> faces;
++            Vec3 lo{}, hi{};
++            Real scale = 0.0;
++        };
++        struct CarrierNodeV {
++            Vec3 lo{}, hi{};
++            int first = 0, count = 0, left = -1, right = -1;
++        };
++        struct CarrierV {
++            std::vector<WorldCellV> cells;
++            std::vector<int> order;
++            std::vector<CarrierNodeV> nodes;
++        };
++
++        // The entry locator and the reconstruction of one cell.
++        struct LocatorFaceV {
++            Vec2 lo, hi;
++            Frame frame{};
++            std::vector<std::vector<int>> pieces;
++        };
++        struct AxisV {
++            int lo[2] = {-1, -1}, hi[2] = {-1, -1};
++            Real d_lo[2] = {0, 0}, d_hi[2] = {0, 0};
++            Vec2 centre{}, extent{};
++            Real reach = 0.0;
++        };
++        struct LinkV {
++            int piece = 0;
++            Real length = 0.0;
++        };
++        struct CellEntryV {
++            std::vector<LocatorFaceV> locator;
++            std::vector<AxisV> axes[2];
++            std::vector<std::vector<LinkV>> link[2];
++        };
++
++        // The light maps of the reader (backend/read/lights.hpp).
++        struct EdgeFieldV {
++            int width = 0, height = 0;
++            std::vector<std::int16_t> dx, dy;
++            std::vector<int> partner;
++        };
++        struct BinV {
++            int group = -1;
++            std::array<int, 3> neighbour{-1, -1, -1};
++            int shaped = 0;
++            std::array<Vec3, 3> vertex{};
++        };
++        struct LightsV {
++            std::vector<int> mapped_cells;
++            std::vector<char> mapped;
++            // By cell, by pencil of the cell's source: the map (null: none) and its edge fields by view.
++            std::vector<std::vector<const void*>> maps;
++            std::vector<std::vector<std::vector<EdgeFieldV>>> edges;
++            std::vector<std::vector<BinV>> bins;
++            std::vector<std::array<Vec3, 3>> opaque_support;
++            std::vector<std::array<Vec3, 2>> support_boxes;
++            std::vector<std::pair<Vec3, Real>> excluded;
++            std::vector<std::vector<std::pair<std::uint64_t, int>>> triangle_of;
++            std::vector<std::size_t> pencil_base;
++            std::size_t pencil_total = 0;
++            int complete_support = 1, edge_ramp = 1, patch_split = 0;
++        };
++
++        struct ReaderV {
++            std::vector<int> surface_sources;
++            int empty_cell = -1, flight_no_turns = 0, connectable = 1;
++            std::vector<std::vector<std::string>> product_names;
++            std::vector<int> connector_sources;
++        };
++
++        // Defined where the class is: its translation unit (the file that holds the member's class).
++        struct Access {
++            static void carrier(const Carrier&, CarrierV*);
++            static void cell_entry(const Reader&, int cell, CellEntryV*);
++            static void lights(const Reader&, LightsV*);
++            static void reader(const Reader&, ReaderV*);
++            static void surface(const Reader&, SurfaceV*);
++            static void directional(const Reader&, int cell, std::vector<DirChartV>*);
++            static void coat_data(CoatTablesV*);
++            // Defined in the translation unit that names the class (the argument is its private state).
++            template <class Parts> static void base(const Parts&, BaseV*);
++            template <class State> static void formula(const State&, FormulaV*);
++            static void map(const EnvironmentMap&, SourceItemV*);
++        };
++
++    }  // namespace xport
++}  // namespace bolt
+diff --git a/reference/cpp/src/backend/read/reader.cpp b/reference/cpp/src/backend/read/reader.cpp
+index 0244beb..2391de7 100644
+--- a/reference/cpp/src/backend/read/reader.cpp
++++ b/reference/cpp/src/backend/read/reader.cpp
+@@ -1585,6 +1585,7 @@ namespace bolt {
+                 const bool maps = r.lookup && options_.arrival == ArrivalMode::MAP && !lights_.mapped_cells().empty();
+                 took_maps = maps;
+                 Dp = connect_lattice(maps);
++                const Colour connected = Dp;
+                 // A source taken by a lattice of connections (no map) gives the pixel a keyed random part,
+                 // which the repetitions measure; where every source has its map the part is exact.
+                 if (r.tally != nullptr && !bare) {
+@@ -1594,18 +1595,35 @@ namespace bolt {
+                         }
+                     }
+                 }
++                Colour mapped_light{};
++                // Export only: the counts the map's direct term adds to the statistics at this event.
++                const auto counts_now = [&st]() {
++                    return std::array<long long, 12>{st.support_triangles, st.shadow_clip_edges, st.box_tests,   st.box_skipped,
++                                                     st.support_requests,  st.support_success,   st.area_draws,  st.area_proposals,
++                                                     st.patch_lit,         st.patch_shadow,      st.patch_mixed, st.bin_visibility};
++                };
++                const bool hooked = static_cast<bool>(direct_hook) && p.events == 1;
++                const auto before = hooked ? counts_now() : std::array<long long, 12>{};
+                 if (maps) {
+                     if (reused && prefix->mapped) {
+-                        Dp = Dp + prefix->fixed;
++                        mapped_light = prefix->fixed;
++                        Dp = Dp + mapped_light;
+                     } else {
+-                        const Colour mapped = lights_.direct(cell, a, xw, Colour{1.0, 1.0, 1.0}, p.key, &st, certified);
+-                        Dp = Dp + mapped;
++                        mapped_light = lights_.direct(cell, a, xw, Colour{1.0, 1.0, 1.0}, p.key, &st, certified);
++                        Dp = Dp + mapped_light;
+                         if (prefix != nullptr && prefix->cell == cell && lights_.fixed_direct()) {
+                             prefix->mapped = true;
+-                            prefix->fixed = mapped;
++                            prefix->fixed = mapped_light;
+                         }
+                     }
+                 }
++                if (hooked) {
++                    auto delta = counts_now();
++                    for (std::size_t k = 0; k < delta.size(); ++k) {
++                        delta[k] -= before[k];
++                    }
++                    direct_hook(p.key, connected, mapped_light, delta);
++                }
+                 if (ready) {
+                     if (!split_flight() || flight_no_turns_) {
+                         const Colour direct = p.share * (p.weight * Dp);
+diff --git a/reference/cpp/src/backend/read/spatial/project.inc b/reference/cpp/src/backend/read/spatial/project.inc
+index e0f87fb..fed08a2 100644
+--- a/reference/cpp/src/backend/read/spatial/project.inc
++++ b/reference/cpp/src/backend/read/spatial/project.inc
+@@ -2,6 +2,7 @@
+ #include "transport.hpp"
+ #include "bolt/backend/solve/relation.hpp"
+ #include <map>
++#include "bolt/xport/views.hpp"
+ namespace bolt {
+     struct Reader::SurfaceTable {
+         struct Fit {
+@@ -210,4 +211,46 @@ namespace bolt {
+         }
+         return ok;
+     }
++    namespace xport {
++        void Access::surface(const Reader& reader, SurfaceV* out) {
++            out->fits.clear();
++            out->terms.clear();
++            if (!reader.surfaces_) {
++                return;
++            }
++            std::map<const Reader::SurfaceTable::Fit*, int> index;
++            for (const auto& [key, fit] : reader.surfaces_->charts) {
++                SurfaceFitV f;
++                f.cell = key.first;
++                f.chart = key.second;
++                for (int k = 0; k < 3; ++k) {
++                    f.low[k] = fit.grid.low[k];
++                    f.size[k] = fit.grid.size[k];
++                    f.knots[static_cast<std::size_t>(k)] = fit.metric.coordinates[static_cast<std::size_t>(k)];
++                }
++                f.pitch = fit.pitch;
++                f.origin[0] = fit.origin.x;
++                f.origin[1] = fit.origin.y;
++                f.origin[2] = fit.origin.z;
++                for (const auto& n : fit.grid.nodes) {
++                    SurfaceNodeV v;
++                    v.mass = n.mass;
++                    for (int i = 0; i < 3; ++i) {
++                        v.centre[i] = n.centre[i];
++                        v.mean[i] = n.mean[i];
++                        v.limit[i] = n.limit[i];
++                        for (int j = 0; j < 3; ++j) {
++                            v.gradient[i][j] = n.gradient[i][j];
++                        }
++                    }
++                    f.nodes.push_back(v);
++                }
++                index[&fit] = static_cast<int>(out->fits.size());
++                out->fits.push_back(std::move(f));
++            }
++            for (const auto& [key, fit] : reader.surfaces_->terms) {
++                out->terms.push_back({key.first, key.second, index.at(fit)});
++            }
++        }
++    }  // namespace xport
+ }  // namespace bolt
+diff --git a/b/reference/cpp/src/backend/read/xport_access.cpp b/reference/cpp/src/backend/read/xport_access.cpp
+new file mode 100644
+index 0000000..2887c56
+--- /dev/null
++++ b/reference/cpp/src/backend/read/xport_access.cpp
+@@ -0,0 +1,135 @@
++// Export access: plain copies of the reader's private data (xport/views.hpp). Nothing here is used by the read.
++#include "bolt/xport/views.hpp"
++
++#include <algorithm>
++
++#include "bolt/backend/carry/carrier.hpp"
++#include "bolt/backend/read/lights.hpp"
++#include "bolt/backend/read/reader.hpp"
++#include "bolt/backend/read/reconstruct.hpp"
++#include "bolt/unified/locate.hpp"
++
++namespace bolt {
++    namespace xport {
++
++        void Access::carrier(const Carrier& c, CarrierV* out) {
++            out->cells.clear();
++            for (const auto& w : c.world_) {
++                WorldCellV cv;
++                cv.lo = w.lo;
++                cv.hi = w.hi;
++                cv.scale = w.scale;
++                for (const auto& f : w.faces) {
++                    WorldFaceV fv;
++                    fv.point = f.point;
++                    fv.normal = f.normal;
++                    fv.lo = f.lo;
++                    fv.hi = f.hi;
++                    fv.across = f.across;
++                    cv.faces.push_back(std::move(fv));
++                }
++                out->cells.push_back(std::move(cv));
++            }
++            out->order = c.order_;
++            out->nodes.clear();
++            for (const auto& n : c.nodes_) {
++                out->nodes.push_back({n.lo, n.hi, n.first, n.count, n.left, n.right});
++            }
++        }
++
++        void Access::cell_entry(const Reader& r, int cell, CellEntryV* out) {
++            *out = CellEntryV{};
++            if (static_cast<std::size_t>(cell) < r.locators_.size() && r.locators_[static_cast<std::size_t>(cell)]) {
++                for (const auto& f : r.locators_[static_cast<std::size_t>(cell)]->faces_) {
++                    out->locator.push_back({f.lo, f.hi, f.frame, f.pieces});
++                }
++            }
++            if (static_cast<std::size_t>(cell) < r.recon_.size() && r.recon_[static_cast<std::size_t>(cell)]) {
++                const Reconstruction& rc = *r.recon_[static_cast<std::size_t>(cell)];
++                for (int s = 0; s < 2; ++s) {
++                    for (const auto& a : rc.axes_[s]) {
++                        AxisV v;
++                        for (int k = 0; k < 2; ++k) {
++                            v.lo[k] = a.lo[k];
++                            v.hi[k] = a.hi[k];
++                            v.d_lo[k] = a.d_lo[k];
++                            v.d_hi[k] = a.d_hi[k];
++                        }
++                        v.centre = a.centre;
++                        v.extent = a.extent;
++                        v.reach = a.reach;
++                        out->axes[s].push_back(v);
++                    }
++                    for (const auto& list : rc.link_[s]) {
++                        std::vector<LinkV> l;
++                        for (const auto& n : list) {
++                            l.push_back({n.piece, n.length});
++                        }
++                        out->link[s].push_back(std::move(l));
++                    }
++                }
++            }
++        }
++
++        void Access::lights(const Reader& r, LightsV* out) {
++            const LightMaps& m = r.lights_;
++            out->mapped_cells = m.cells_;
++            out->mapped = m.mapped_;
++            out->maps.clear();
++            for (const auto& per_cell : m.maps_) {
++                std::vector<const void*> v;
++                for (const PencilMap* p : per_cell) {
++                    v.push_back(p);
++                }
++                out->maps.push_back(std::move(v));
++            }
++            out->edges.clear();
++            for (const auto& per_cell : m.edges_) {
++                std::vector<std::vector<EdgeFieldV>> pc;
++                for (const auto& per_pencil : per_cell) {
++                    std::vector<EdgeFieldV> pv;
++                    for (const auto& e : per_pencil) {
++                        pv.push_back({e.width, e.height, e.dx, e.dy, e.partner});
++                    }
++                    pc.push_back(std::move(pv));
++                }
++                out->edges.push_back(std::move(pc));
++            }
++            out->bins.clear();
++            for (const auto& per_cell : m.bins_) {
++                std::vector<BinV> v;
++                for (const auto& b : per_cell) {
++                    v.push_back({b.group, b.neighbour, b.shaped ? 1 : 0, b.vertex});
++                }
++                out->bins.push_back(std::move(v));
++            }
++            out->opaque_support = m.opaque_support_;
++            out->support_boxes = m.support_boxes_;
++            out->excluded.clear();
++            for (const auto& b : m.excluded_) {
++                out->excluded.push_back({b.centre, b.radius});
++            }
++            out->triangle_of.clear();
++            for (const auto& per_cell : m.triangle_of_) {
++                std::vector<std::pair<std::uint64_t, int>> v(per_cell.begin(), per_cell.end());
++                std::sort(v.begin(), v.end());
++                out->triangle_of.push_back(std::move(v));
++            }
++            out->pencil_base = m.pencil_base_;
++            out->pencil_total = m.pencil_total_;
++            out->complete_support = m.complete_support_ ? 1 : 0;
++            out->edge_ramp = m.edge_ramp_ ? 1 : 0;
++            out->patch_split = m.patch_split_;
++        }
++
++        void Access::reader(const Reader& r, ReaderV* out) {
++            out->surface_sources = r.surface_sources_;
++            out->empty_cell = r.empty_;
++            out->flight_no_turns = r.flight_no_turns_ ? 1 : 0;
++            out->connectable = r.connectable_ ? 1 : 0;
++            out->product_names = r.product_names_;
++            out->connector_sources = r.connector_.sources();
++        }
++
++    }  // namespace xport
++}  // namespace bolt
+diff --git a/reference/cpp/src/frontend/empty/empty_space.cpp b/reference/cpp/src/frontend/empty/empty_space.cpp
+index 209820a..c5cb27e 100644
+--- a/reference/cpp/src/frontend/empty/empty_space.cpp
++++ b/reference/cpp/src/frontend/empty/empty_space.cpp
+@@ -130,6 +130,18 @@ namespace bolt {
+                 sink.push_back(item);
+             }
+         }
++        c.describe_empty = [items, scene, d = state_->sky_d, rays = state_->as_rays](xport::EmptyV& out) {
++            out.present = true;
++            out.centre = scene.centre;
++            out.radius = scene.radius;
++            out.sky_d = d;
++            out.as_rays = rays ? 1 : 0;
++            for (const auto& item : items) {
++                xport::SourceItemV v;
++                item->describe(&v);
++                out.items.push_back(std::move(v));
++            }
++        };
+         c.source.bounds.box_lo = scene.centre - Vec3{scene.radius, scene.radius, scene.radius};
+         c.source.bounds.box_hi = scene.centre + Vec3{scene.radius, scene.radius, scene.radius};
+         c.source.bounds.cone_cosine = -1.0;
+diff --git a/reference/cpp/src/frontend/empty/items.cpp b/reference/cpp/src/frontend/empty/items.cpp
+index f34e32f..27a4516 100644
+--- a/reference/cpp/src/frontend/empty/items.cpp
++++ b/reference/cpp/src/frontend/empty/items.cpp
+@@ -7,6 +7,24 @@
+ #include "bolt/core/squares.hpp"
+ 
+ namespace bolt {
++    namespace xport {
++        void Access::map(const EnvironmentMap& m, SourceItemV* out) {
++            out->kind = 4;
++            out->width = m.width_;
++            out->height = m.height_;
++            for (const Colour& c : m.pixel_) {
++                out->rgb.push_back(c.x);
++                out->rgb.push_back(c.y);
++                out->rgb.push_back(c.z);
++            }
++            out->row_cdf = m.row_cdf_;
++            out->column_cdf = m.column_cdf_;
++            out->row_weight = m.row_weight_;
++            out->integral = m.integral_;
++            out->luminance_integral = m.luminance_integral_;
++        }
++    }  // namespace xport
++
+ 
+     Real spot_attenuation(const SpotSource& spot, Real cosine) {
+         const Real inner = std::cos(spot.inner_angle), outer = std::cos(spot.outer_angle);
+@@ -89,6 +107,11 @@ namespace bolt {
+             public:
+                 Point(const PointSource& s) : s_(s) {}
+                 Colour power() const override { return (4.0 * PI) * s_.intensity; }
++                void describe(xport::SourceItemV* out) const override {
++                    out->kind = 0;
++                    out->position = s_.position;
++                    out->colour = s_.intensity;
++                }
+                 Line emit(Vec2, Vec2 v) const override {
+                     Line l;
+                     l.start = Line::Start::INSIDE;
+@@ -126,6 +149,14 @@ namespace bolt {
+                     solid_ = 2.0 * PI * (flat_ + ramp_);
+                 }
+                 Colour power() const override { return solid_ * s_.intensity; }
++                void describe(xport::SourceItemV* out) const override {
++                    out->kind = 1;
++                    out->position = s_.position;
++                    out->axis = s_.axis;
++                    out->colour = s_.intensity;
++                    out->inner = s_.inner_angle;
++                    out->outer = s_.outer_angle;
++                }
+                 Line emit(Vec2, Vec2 v) const override {
+                     // The cosine by the law's own density: the ramp with the share
+                     // ramp / (ramp + flat), by the inversion of its cubic cumulative.
+@@ -165,6 +196,9 @@ namespace bolt {
+                     out->axis = s_.axis;
+                     out->cone_angle = s_.outer_angle;
+                     out->law = [spot](Real cosine) { return spot_attenuation(spot, cosine); };
++                    out->law_is_spot = true;
++                    out->law_inner = s_.inner_angle;
++                    out->law_outer = s_.outer_angle;
+                     out->strength = s_.intensity;
+                     out->power = power();
+                     return true;
+@@ -183,6 +217,12 @@ namespace bolt {
+                     : s_(s), scene_(scene), frame_(frame_about(-1.0 * s.direction)), cos_half_(std::cos(s.half_angle)),
+                       solid_(2.0 * PI * (1.0 - std::cos(s.half_angle))) {}
+                 Colour power() const override { return (PI * scene_.radius * scene_.radius) * s_.irradiance; }
++                void describe(xport::SourceItemV* out) const override {
++                    out->kind = 2;
++                    out->axis = s_.direction;
++                    out->colour = s_.irradiance;
++                    out->half_angle = s_.half_angle;
++                }
+                 // A direction of the sky the light comes from: the sun's own (a delta), or
+                 // uniform in the cap about it from the number pair v (density 1 / Omega).
+                 Vec3 look(Vec2 v) const {
+@@ -308,6 +348,10 @@ namespace bolt {
+             public:
+                 Constant(const ConstantEnvironment& s, const Sphere& scene) : s_(s), scene_(scene) {}
+                 Colour power() const override { return (4.0 * PI * PI * scene_.radius * scene_.radius) * s_.radiance; }
++                void describe(xport::SourceItemV* out) const override {
++                    out->kind = 3;
++                    out->colour = s_.radiance;
++                }
+                 Line emit(Vec2 u, Vec2 v) const override {
+                     Line l = boundary_line(scene_, uniform_sphere(v), u);
+                     l.weight = share_of(power());
+@@ -345,6 +389,9 @@ namespace bolt {
+             public:
+                 Mapped(const EnvironmentMap& s, const Sphere& scene) : map_(s), scene_(scene) {}
+                 Colour power() const override { return (PI * scene_.radius * scene_.radius) * map_.integral(); }
++                void describe(xport::SourceItemV* out) const override {
++                    xport::Access::map(map_, out);
++                }
+                 Line emit(Vec2 u, Vec2 v) const override {
+                     const EnvironmentMap::Draw d = map_.draw(v);
+                     Line l = boundary_line(scene_, d.direction, u);
+diff --git a/reference/cpp/src/frontend/empty/items.hpp b/reference/cpp/src/frontend/empty/items.hpp
+index 4cfebf4..b55d31e 100644
+--- a/reference/cpp/src/frontend/empty/items.hpp
++++ b/reference/cpp/src/frontend/empty/items.hpp
+@@ -9,6 +9,7 @@
+ #include <vector>
+ 
+ #include "bolt/frontend/empty/empty_space.hpp"
++#include "bolt/xport/views.hpp"
+ 
+ namespace bolt {
+ 
+@@ -26,6 +27,8 @@ namespace bolt {
+             virtual ~Item() = default;
+             // The power it emits, a channel each.
+             virtual Colour power() const = 0;
++            // Export only: the source's parameters.
++            virtual void describe(xport::SourceItemV*) const = 0;
+             // One line of the lamp side from the number pairs u (the place) and v (the
+             // direction). Its weight is a colour share: its expectation is power() over
+             // the sum of power()'s channels, so the cell sets the line's scale.
+diff --git a/reference/cpp/src/frontend/formula/directional_projection.hpp b/reference/cpp/src/frontend/formula/directional_projection.hpp
+index b1ca68b..e4937ec 100644
+--- a/reference/cpp/src/frontend/formula/directional_projection.hpp
++++ b/reference/cpp/src/frontend/formula/directional_projection.hpp
+@@ -293,6 +293,7 @@ namespace bolt::detail {
+             if (!chart.points.empty())
+                 (*charts)[chart.id].build(chart, set, in, out, product);
+         }
++        product.data = charts;
+         product.query = [charts](int id, Vec3 x, Vec3 away, std::span<const WideTerm> law, ProjectedRead& r) {
+             const auto it = charts->find(id);
+             return it != charts->end() && it->second.query(x, away, law, r);
+diff --git a/reference/cpp/src/frontend/formula/formula_cell.cpp b/reference/cpp/src/frontend/formula/formula_cell.cpp
+index 8af008d..e614958 100644
+--- a/reference/cpp/src/frontend/formula/formula_cell.cpp
++++ b/reference/cpp/src/frontend/formula/formula_cell.cpp
+@@ -31,6 +31,8 @@
+ #include "bolt/scene/base_colour.hpp"
+ #include "bolt/unified/locate.hpp"
+ 
++#include "bolt/backend/read/reader.hpp"
++#include "bolt/xport/views.hpp"
+ #include "surface_cubature.hpp"
+ #include "directional_projection.hpp"
+ namespace bolt {
+@@ -1949,6 +1951,12 @@ namespace bolt {
+             };
+         }
+         *final_rays = cell.rays;
++        cell.describe = [state](xport::CellView& v) {
++            if (state->lines.describe) {
++                state->lines.describe(v);
++            }
++            xport::Access::formula(*state, &v.formula);
++        };
+         return cell;
+     }
+ 
+@@ -1962,4 +1970,153 @@ namespace bolt {
+         the_ledger = FormulaLedger{};
+     }
+ 
++    namespace xport {
++        template <class State>
++        void Access::formula(const State& st, FormulaV* out) {
++            out->present = true;
++            out->pieces = st.pieces;
++            out->solid_piece = st.solid_piece;
++            out->l_p = st.counts.l_p;
++            out->l_d = st.counts.l_d;
++            out->l_u = st.counts.l_u;
++            out->emitter_points = st.counts.emitter_points;
++            out->order = st.counts.order;
++            out->direction_tent = st.counts.direction_tent ? 1 : 0;
++            if (st.solid_index) {
++                out->solid.present = true;
++                out->solid.triangles = st.solid_index->triangles;
++                out->solid.plane = st.solid_index->plane;
++                out->solid.members = st.solid_index->tree.members_;
++                for (const auto& n : st.solid_index->tree.nodes_) {
++                    out->solid.nodes.push_back({n.lo, n.hi, n.first, n.count, n.second});
++                }
++            }
++            if (!st.patches) {
++                return;
++            }
++            const detail::PatchSet& ps = *st.patches;
++            const detail::PatchShape& S = *ps.shape_;
++            PatchSetV& o = out->patches;
++            o.present = true;
++            o.K = ps.K_;
++            o.leaving_count = ps.leaving_count_;
++            o.arriving_count = ps.arriving_count_;
++            o.first_box = S.first_box;
++            for (const auto& pl : S.planes) {
++                o.planes.push_back({pl.n, pl.d});
++            }
++            for (const auto& f : S.fragments) {
++                FragmentV v;
++                v.piece = f.piece;
++                v.entry_piece = f.entry_piece;
++                v.st = f.st;
++                v.poly = f.poly;
++                v.area = f.area;
++                v.centroid = f.centroid;
++                v.normal = f.normal;
++                v.patch[0] = f.patch[0];
++                v.patch[1] = f.patch[1];
++                o.fragments.push_back(std::move(v));
++            }
++            for (std::size_t i = 0; i < ps.patches_.size(); ++i) {
++                const auto& P = ps.patches_[i];
++                PatchV v;
++                v.side = P.side;
++                v.material = P.material;
++                v.face = P.face;
++                v.area = P.area;
++                v.frame = P.frame;
++                v.normal = P.normal;
++                v.uniform = P.uniform ? 1 : 0;
++                v.diffuse_average = P.diffuse_average ? 1 : 0;
++                v.rho = P.rho;
++                v.emitted = P.emitted;
++                v.measure = P.measure;
++                v.fragments = P.fragments;
++                v.surface = P.surface;
++                v.chart = P.chart;
++                v.centroid = P.centroid;
++                v.radius = P.radius;
++                v.hull = P.hull;
++                v.half = P.half;
++                v.neighbours = P.neighbours;
++                v.row_neighbours = P.row_neighbours;
++                v.box = P.box ? 1 : 0;
++                v.volume = P.volume;
++                v.extent = P.extent;
++                v.leaving_first = ps.leaving_first_[i];
++                v.arriving_first = ps.arriving_first_[i];
++                v.dark = i < ps.dark_.size() ? ps.dark_[i] : 0;
++                o.patches.push_back(std::move(v));
++            }
++            o.adjacent = S.adjacent;
++            o.crossing = S.crossing;
++            o.piece_fragments = S.piece_fragments;
++            o.signs = S.signs;
++            {
++                std::vector<int> frags;
++                for (const auto& kv : S.by_signs) {
++                    frags.push_back(kv.second);
++                }
++                std::sort(frags.begin(), frags.end());
++                o.by_signs = frags;
++            }
++            for (const auto& kv : S.by_entry) {
++                EntryKeyV e;
++                std::memcpy(&e.piece, kv.first.data(), sizeof(int));
++                std::memcpy(&e.entry, kv.first.data() + sizeof(int), sizeof(int));
++                e.fragments = kv.second;
++                o.by_entry.push_back(std::move(e));
++            }
++            for (const auto& kv : S.by_piece) {
++                EntryKeyV e;
++                e.piece = kv.first;
++                e.entry = -1;
++                e.fragments = kv.second;
++                o.by_piece.push_back(std::move(e));
++            }
++            const auto order = [](const EntryKeyV& a, const EntryKeyV& b) {
++                return a.piece != b.piece ? a.piece < b.piece : a.entry < b.entry;
++            };
++            std::sort(o.by_entry.begin(), o.by_entry.end(), order);
++            std::sort(o.by_piece.begin(), o.by_piece.end(), order);
++        }
++
++        void Access::directional(const Reader& reader, int cell, std::vector<DirChartV>* out) {
++            out->clear();
++            if (static_cast<std::size_t>(cell) >= reader.directional_.size()) {
++                return;
++            }
++            const auto data = std::static_pointer_cast<const std::map<int, detail::observation::Chart>>(
++                reader.directional_[static_cast<std::size_t>(cell)].projection.data);
++            if (!data) {
++                return;
++            }
++            for (const auto& [id, chart] : *data) {
++                DirChartV v;
++                v.id = id;
++                v.pitch = chart.pitch;
++                v.knots = chart.metric.coordinates;
++                v.k = chart.directions.k;
++                v.n = chart.directions.n;
++                v.normal_axis = chart.normal_axis;
++                v.frame = chart.directions.frame;
++                v.axes = chart.directions.axes;
++                v.offset = chart.offset;
++                v.index = chart.directions.index;
++                for (const auto& [key, bins] : chart.nodes) {
++                    v.node_keys.push_back(key);
++                    for (const auto& b : bins) {
++                        DirBinV bin;
++                        bin.in = b.in;
++                        bin.out = b.out;
++                        bin.mass = b.mass;
++                        v.node_bins.push_back(bin);
++                    }
++                }
++                out->push_back(std::move(v));
++            }
++        }
++    }  // namespace xport
++
+ }  // namespace bolt
+diff --git a/reference/cpp/src/frontend/formula/formula_geometry.hpp b/reference/cpp/src/frontend/formula/formula_geometry.hpp
+index 80f6cc4..f3727d8 100644
+--- a/reference/cpp/src/frontend/formula/formula_geometry.hpp
++++ b/reference/cpp/src/frontend/formula/formula_geometry.hpp
+@@ -3,6 +3,7 @@
+ // tree over triangles. No material, no law.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <array>
+ #include <utility>
+ #include <vector>
+@@ -80,6 +81,7 @@ namespace bolt {
+                              std::array<Layers, 2>& out) const;
+ 
+         private:
++            friend struct xport::Access;
+             struct Node {
+                 Vec3 lo, hi;
+                 int first = 0, count = 0, second = 0;
+diff --git a/reference/cpp/src/frontend/formula/formula_patches.hpp b/reference/cpp/src/frontend/formula/formula_patches.hpp
+index 95e34ff..6367c0c 100644
+--- a/reference/cpp/src/frontend/formula/formula_patches.hpp
++++ b/reference/cpp/src/frontend/formula/formula_patches.hpp
+@@ -10,6 +10,7 @@
+ // angle whose cap is one direction square (sin = 1 / K), are one patch.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <array>
+ #include <map>
+ #include <memory>
+@@ -346,6 +347,7 @@ namespace bolt {
+             void neighbour_table(std::vector<Colour>* out) const;
+ 
+         private:
++            friend struct xport::Access;
+             int state_of(int p, Vec3 away, const std::vector<int>& first) const;
+             int K_ = 1;
+             Real sigma_ = 0.0, medium_g_ = 0.0;
+diff --git a/reference/cpp/src/frontend/triangles/region_content.hpp b/reference/cpp/src/frontend/triangles/region_content.hpp
+index 10960be..545d6ff 100644
+--- a/reference/cpp/src/frontend/triangles/region_content.hpp
++++ b/reference/cpp/src/frontend/triangles/region_content.hpp
+@@ -11,6 +11,7 @@
+ // plane of the surface a line leaves left out; no ray is moved off a surface.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <functional>
+ #include <vector>
+ 
+@@ -95,6 +96,7 @@ namespace bolt {
+             Real length_inside(const LineSegment& segment) const;
+ 
+         private:
++            friend struct xport::Access;
+             Meeting march(Vec3 o, Vec3 d, int skip_plane, int candidate = -1) const;
+             // The point x lies on the plane of the piece (within the tolerance).
+             bool on_plane(const Piece& pc, Vec3 x) const;
+diff --git a/reference/cpp/src/frontend/triangles/region_emitters.hpp b/reference/cpp/src/frontend/triangles/region_emitters.hpp
+index d4b1a37..c38a67e 100644
+--- a/reference/cpp/src/frontend/triangles/region_emitters.hpp
++++ b/reference/cpp/src/frontend/triangles/region_emitters.hpp
+@@ -16,6 +16,7 @@
+ // connection.
+ #pragma once
+ 
++#include "bolt/xport/access.hpp"
+ #include <array>
+ #include <functional>
+ #include <memory>
+@@ -117,6 +118,7 @@ namespace bolt {
+             static constexpr int kRefine = 48;
+ 
+         private:
++            friend struct xport::Access;
+             // The emitter chosen by the number x (cumulative power) and the number
+             // remapped to [0, 1) within it.
+             int pick(Real x, Real* within) const;
+diff --git a/reference/cpp/src/frontend/triangles/triangle_region.cpp b/reference/cpp/src/frontend/triangles/triangle_region.cpp
+index cb5d620..7087cdc 100644
+--- a/reference/cpp/src/frontend/triangles/triangle_region.cpp
++++ b/reference/cpp/src/frontend/triangles/triangle_region.cpp
+@@ -10,6 +10,7 @@
+ #include <stdexcept>
+ 
+ #include "region_content.hpp"
++#include "bolt/xport/views.hpp"
+ #include "bolt/frontend/triangles/footprint.hpp"
+ #include "region_emitters.hpp"
+ #include "region_medium.hpp"
+@@ -22,6 +23,49 @@
+ #include "bolt/material/medium.hpp"
+ 
+ namespace bolt {
++    namespace xport {
++        template <class Parts>
++        void Access::base(const Parts& p, BaseV* out) {
++            out->present = true;
++            out->origin = p.content.origin();
++            out->tolerance = p.content.tolerance_;
++            out->pieces = p.content.pieces();
++            out->in_face = p.content.in_face_;
++            out->partial = p.content.partial_;
++            out->tree_members = p.content.tree_.members_;
++            for (const auto& n : p.content.tree_.nodes_) {
++                out->tree_nodes.push_back({n.lo, n.hi, n.first, n.count, n.second});
++            }
++            const auto& set = *p.emitters;
++            for (const auto& e : set.list_) {
++                EmitterV v;
++                v.piece = e.piece;
++                v.radiance = e.radiance;
++                v.area = e.area;
++                v.back = e.back ? 1 : 0;
++                v.p = e.p;
++                v.normal = e.normal;
++                out->emitters.push_back(v);
++            }
++            out->cumulative = set.cumulative_;
++            out->share = set.share_;
++            out->total = set.total_;
++            for (const auto& n : set.nodes_) {
++                out->emitter_nodes.push_back({n.lo, n.hi, n.share_min, n.per_area_min, n.left, n.right, n.first, n.count});
++            }
++            out->emitter_order = set.order_;
++            for (const auto& face : p.bodies) {
++                std::vector<BodyV> list;
++                for (const auto& b : face) {
++                    list.push_back({b.material, b.section});
++                }
++                out->bodies.push_back(std::move(list));
++            }
++            out->has_medium = p.medium ? 1 : 0;
++            out->toward_gap = p.toward_gap;
++        }
++    }  // namespace xport
++
+ 
+     namespace {
+ 
+@@ -600,6 +644,7 @@ namespace bolt {
+             return Colour{t, t, t};
+         };
+ 
++        c.describe = [p](xport::CellView& v) { xport::Access::base(*p, &v.base); };
+         c.declaration.content = p->id;
+         c.declaration.gives = Gives::RAYS_ONLY;
+         c.declaration.premise = "the field part is the framework's builder's, from the ray part";
+diff --git a/reference/cpp/src/material/gltf.cpp b/reference/cpp/src/material/gltf.cpp
+index 7a752fa..c8c9fdd 100644
+--- a/reference/cpp/src/material/gltf.cpp
++++ b/reference/cpp/src/material/gltf.cpp
+@@ -1,4 +1,5 @@
+ #include "bolt/material/gltf.hpp"
++#include "bolt/xport/views.hpp"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -686,6 +687,18 @@ namespace bolt {
+         (void)coat_tables();
+     }
+ 
++    namespace xport {
++        void Access::coat_data(CoatTablesV* out) {
++            const CoatTables& t = coat_tables();
++            out->nodes = NODES;
++            out->m1 = t.m1;
++            out->m5 = t.m5;
++            out->scatter = t.scatter;
++            out->diffuse = t.diffuse;
++            out->lambert = t.lambert;
++        }
++    }  // namespace xport
++
+     RoughBudgets rough_budgets_coated(const Material& m, Real cos_o, Real k, Real rc) {
+         if (!(k > 0.0)) {
+             return rough_budgets(m, cos_o);

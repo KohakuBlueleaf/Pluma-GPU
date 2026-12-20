@@ -1,0 +1,6 @@
+out/
+build/
+__pycache__/
+*.ptx
+*.optixir
+reference/cpp/

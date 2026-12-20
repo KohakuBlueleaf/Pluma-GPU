@@ -1,0 +1,49 @@
+# The tree's present style, stated for clang-format (tools/format.sh runs it over cpp/). Each setting below is what
+# the majority of the tracked files already do: the counts are of lines and of the files they are in, over the 541
+# tracked .cpp and .hpp files, measured before the formatter was set up.
+Language: Cpp
+BasedOnStyle: LLVM
+# 4 spaces (every file); braces attached to the statement (14946 lines in 540 files; 288 lines hold a brace alone).
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Attach
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+# The namespace's content is indented (506 of 512 namespace openings in 426 files) and its close says so with two
+# spaces before the comment (910 trailing comments with two spaces, 8 with one).
+NamespaceIndentation: All
+FixNamespaceComments: true
+SpacesBeforeTrailingComments: 2
+# `T* p` and `T& r` (1108 against 29 in the pointers' place; 289 files by majority against 2).
+PointerAlignment: Left
+# `public:` at the class's own indentation (127 of 136 in 69 files).
+AccessModifierOffset: -4
+# `case` indented in the switch (42 against 12); a constructor's initialisers start with the colon (90 lines).
+IndentCaseLabels: true
+BreakConstructorInitializers: BeforeColon
+# A long expression breaks after its operator (667 against 522 lines).
+BreakBeforeBinaryOperators: None
+# `template <typename T>` (34 against 8 of the other form); a space after if, for, while (9337 lines).
+SpaceAfterTemplateKeyword: true
+# A function of one return statement defined inside a class may stand on one line (the tree writes 355 such functions in
+# 138 files; a free function takes its lines, which is also what the tree does and what changes fewest lines); a
+# statement after if or a loop does not.
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: All
+# 120 columns, comments reflowed to it (the tree has 523 lines over 120 and 240 over 130, 57 of the long ones comments).
+ColumnLimit: 120
+ReflowComments: true
+# An include order can be load-bearing: the formatter does not touch it, nor the blank lines between groups.
+SortIncludes: Never
+IncludeBlocks: Preserve
+# What a call's arguments and a declaration's parameters do when they do not fit: as the tree does (aligned after the
+# bracket, packed).
+AlignAfterOpenBracket: Align
+BinPackArguments: true
+BinPackParameters: true
+MaxEmptyLinesToKeep: 2
+KeepEmptyLinesAtTheStartOfBlocks: false
